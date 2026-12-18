@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biberschutz-Assistent für Hochwasserrückhaltebecken</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;900&display=swap" rel="stylesheet">
+<style>
+  /* Farben und Schrift angelehnt an das Designsystem des Kantons Zürich (frontend-designsystem, globals/_variables.scss) */
+  :root {
+    --black: #000; --black80: #333; --black60: #666; --black40: #949494; --black20: #ccc; --black15: #d9d9d9;
+    --black10: #f0f0f0; --black5: #f7f7f7; --white: #fff;
+    --blue: #0070b4; --darkblue: #00407c; --cyan: #009ee0; --red: #e2001a;
+    --green: #1a7f1f; --bordeaux: #b01657;
+    /* Strategiefarben wie in der Beurteilungsmatrix (Zeilen 4 und 5) */
+    --s-schuetzen: #8db6e3; --s-lenken: #b8bc7a; --s-begrenzen: #a48cc4; --s-ausgleichen: #f2c833;
+    --text: #000; --textSoft: rgba(0,0,0,.6);
+    --base: 'Inter', 'InterRegular', Helvetica, Arial, sans-serif;
+    --blackFont: 'Inter', 'InterBlack', 'Arial Black', Helvetica, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: var(--base); font-weight: 400; color: var(--text); background: var(--white); font-size: 16px; line-height: 1.5; }
+  .visuallyhidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ---------- Modul ---------- */
+  .mdl-decision_tree { background: var(--black5); padding: 48px 0 80px; min-height: 100vh; }
+  .lyt-wrapper { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  .cell { max-width: 760px; margin-left: 8.33%; }
+  @media (max-width: 760px) { .cell { margin-left: 0; } .mdl-decision_tree { padding-top: 28px; } }
+
+  .eyebrow { font-size: 14px; color: var(--textSoft); margin: 0 0 8px; }
+  .atm-heading { font-family: var(--blackFont); font-weight: 900; margin: 0; letter-spacing: -0.01em; }
+  h2.atm-heading { font-size: clamp(28px, 4.2vw, 40px); line-height: 1.15; }
+  h3.atm-heading { font-size: clamp(21px, 2.8vw, 26px); line-height: 1.25; }
+  .lead { font-size: clamp(17px, 2vw, 20px); line-height: 1.5; margin: 16px 0 0; }
+
+  .mdl-decision_tree__intro { margin: 20px 0 32px; }
+
+  /* Bisherige Antworten */
+  .mdl-decision_tree__navigation { margin: 0 0 8px; }
+  .mdl-decision_tree__navigation[hidden] { display: none; }
+  .nav-step { background: var(--white); padding: 12px 20px 20px; margin-bottom: 8px; display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; }
+  .nav-step dl { margin: 0; }
+  .nav-step dt { color: var(--textSoft); font-size: 14px; padding-top: 4px; }
+  .nav-step dd { margin: 4px 0 0; font-family: var(--blackFont); font-weight: 900; font-size: 16px; }
+  .nav-step .num { color: var(--textSoft); font-size: 13px; margin-right: 6px; }
+
+  .mdl-decision_tree__notch { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 4px 0 20px; }
+  .mdl-decision_tree__notch[hidden] { display: none; }
+  .mdl-decision_tree__notch span { color: var(--textSoft); font-size: 14px; }
+
+  /* Buttons */
+  .atm-button { display: inline-flex; align-items: center; gap: 10px; border: none; border-radius: 1px; padding: 13px 22px; font-family: var(--blackFont); font-weight: 900; font-size: 16px; line-height: 1.2; color: var(--white); background: var(--blue); cursor: pointer; transition: background .2s ease; }
+  .atm-button:hover { background: var(--darkblue); }
+  .atm-button:focus-visible, .tag-button:focus-visible, .icon-button:focus-visible, .opt input:focus-visible + label::after { outline: 3px solid var(--cyan); outline-offset: 2px; }
+  .atm-button svg { width: 18px; height: 18px; flex: none; }
+  .atm-button--secondary { background: var(--white); color: var(--black); box-shadow: inset 0 0 0 2px var(--black); }
+  .atm-button--secondary:hover { background: var(--black); color: var(--white); }
+  .tag-button { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-top: 8px; border: 1px solid var(--black20); background: var(--white); border-radius: 75px; padding: 5px 12px; font-family: var(--base); font-size: 14px; color: var(--black); cursor: pointer; }
+  .tag-button:hover { border-color: var(--black); }
+  .tag-button svg { width: 14px; height: 14px; }
+  .icon-button { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--black); background: var(--white); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .icon-button:hover { background: var(--black); color: var(--white); }
+  .icon-button svg { width: 16px; height: 16px; }
+
+  /* Schritt */
+  .step { background: var(--white); padding: 32px 32px 36px; }
+  @media (max-width: 600px) { .step { padding: 24px 18px 28px; } }
+  .step.anim-in { animation: slideIn .35s ease both; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  .step:focus { outline: none; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  legend { padding: 0; margin: 0 0 6px; }
+  .help { color: var(--textSoft); margin: 10px 0 0; max-width: 62ch; }
+  .options { margin: 24px 0 8px; display: grid; gap: 4px; }
+
+  /* Radio / Checkbox im Stil atm-radiobutton / atm-checkbox */
+  .opt { position: relative; display: block; padding-left: 40px; margin-bottom: 16px; }
+  .opt input { appearance: none; -webkit-appearance: none; position: absolute; top: 0; left: 0; width: 24px; height: 24px; margin: 0; }
+  .opt label { display: block; cursor: pointer; font-size: 18px; line-height: 24px; }
+  .opt label::after { content: ''; position: absolute; left: 0; top: 0; width: 24px; height: 24px; border: 2px solid var(--black40); transition: border-color .2s ease; box-sizing: border-box; }
+  .opt label::before { content: ''; position: absolute; z-index: 1; transition: transform .2s ease; transform: scale(0); }
+  .opt.radio label::after { border-radius: 50%; }
+  .opt.radio label::before { left: 6px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--cyan); }
+  .opt.check label::after { border-radius: 2px; }
+  .opt.check label::before { left: 0; top: 0; width: 24px; height: 24px; border-radius: 2px; background: var(--cyan) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E") center/18px no-repeat; }
+  .opt input:checked + label::before { transform: scale(1); }
+  .opt input:checked + label::after, .opt label:hover::after { border-color: var(--cyan); }
+  .opt .descr { display: block; font-size: 15px; line-height: 1.45; color: var(--textSoft); margin-top: 4px; }
+  .opt .descr b { color: var(--black80); font-family: var(--blackFont); font-weight: 900; }
+  .error { display: none; color: var(--red); font-size: 15px; margin: 0 0 16px; }
+  .error.show { display: block; }
+  .step-footer { margin-top: 12px; display: flex; gap: 12px; flex-wrap: wrap; }
+
+  /* Resultat */
+  .result-head { background: var(--white); padding: 32px 32px 28px; }
+  @media (max-width: 600px) { .result-head { padding: 24px 18px; } }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; font-size: 14px; color: var(--black80); }
+  .legend-row span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend-row i { width: 14px; height: 14px; border-radius: 2px; display: inline-block; }
+  .area { background: var(--white); margin-top: 8px; padding: 24px 32px 26px; }
+  @media (max-width: 600px) { .area { padding: 20px 18px; } }
+  .area-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .area-head h4 { font-family: var(--blackFont); font-weight: 900; font-size: 20px; margin: 0; line-height: 1.3; }
+  .mx { font-size: 13px; color: var(--textSoft); white-space: nowrap; }
+  .area .problem { color: var(--textSoft); font-size: 15px; margin: 6px 0 14px; }
+  .cand { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--black15); }
+  .cand li { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--black15); }
+  @media (max-width: 600px) { .cand li { grid-template-columns: 1fr; gap: 6px; } }
+  .chip { display: inline-block; font-size: 12px; font-family: var(--blackFont); font-weight: 900; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 2px; justify-self: start; color: var(--black); }
+  .chip.S { background: var(--s-schuetzen); }
+  .chip.L { background: var(--s-lenken); }
+  .chip.B { background: var(--s-begrenzen); }
+  .chip.A { background: var(--s-ausgleichen); }
+  .cand .name { font-size: 17px; }
+  .cand .col { font-size: 13px; color: var(--textSoft); white-space: nowrap; }
+  .outcome { border: 2px solid var(--black); border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; max-width: 420px; }
+  .outcome b { font-family: var(--blackFont); font-weight: 900; font-size: 17px; }
+  .outcome span { font-size: 15px; color: var(--black80); }
+  .note { font-size: 15px; margin: 12px 0 0; padding-left: 18px; position: relative; color: var(--black80); }
+  .note::before { content: '!'; position: absolute; left: 2px; top: 0; color: var(--bordeaux); font-family: var(--blackFont); font-weight: 900; }
+  details.excl { margin-top: 12px; font-size: 15px; color: var(--textSoft); }
+  details.excl summary { cursor: pointer; }
+  details.excl ul { margin: 8px 0 0; padding-left: 20px; }
+  .next { background: var(--white); margin-top: 8px; padding: 24px 32px 28px; }
+  @media (max-width: 600px) { .next { padding: 20px 18px; } }
+  .next h4 { font-family: var(--blackFont); font-weight: 900; font-size: 20px; margin: 0 0 12px; }
+  .next ol { margin: 0; padding-left: 22px; }
+  .next li { margin-bottom: 8px; }
+  .next li b { font-family: var(--blackFont); font-weight: 900; }
+  .result-actions { margin-top: 20px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .copied { font-size: 14px; color: var(--green); }
+  .meta { margin-top: 28px; font-size: 13px; color: var(--textSoft); max-width: 70ch; }
+</style>
+</head>
+<body>
+<div class="mdl-decision_tree" id="app">
+  <div class="lyt-wrapper">
+    <div class="cell">
+      <p class="eyebrow">Masterprojekt Bibersicheres HRB · ETH Zürich</p>
+      <h2 class="atm-heading" id="title">Welche Biberschutz-Massnahmen passen zu meinem Hochwasser&shy;rückhaltebecken?</h2>
+      <div class="mdl-decision_tree__intro">
+        <p class="lead">Um geeignete Massnahmen zu finden, um ein Hochwasserrückhaltebecken (HRB) vor dem Biber zu schützen, werden in einem ersten Schritt die betroffenen Bereiche in diesem Entscheidungsbaum durchgegangen. In einem zweiten Schritt werden die infrage kommenden Massnahmen in der «Beurteilungsmatrix Biberschutzmassnahmen» miteinander verglichen. So lässt sich für jeden zu schützenden Bereich des HRB die beste Massnahme oder Kombination von Massnahmen bestimmen.</p>
+      </div>
+
+      <div class="mdl-decision_tree__navigation" id="nav" aria-label="Bisherige Antworten"></div>
+      <div class="mdl-decision_tree__notch" id="notch" hidden>
+        <span id="notchText">Bisherige Antworten anzeigen</span>
+        <button class="icon-button" id="notchBtn" aria-controls="nav" aria-expanded="false" type="button"></button>
+      </div>
+
+      <div id="stage" aria-live="polite"></div>
+
+      <p class="meta">Massnahmen, Bereiche, Strategien und Farben gemäss «Beurteilungsmatrix Biberschutzmassnahmen» vom 10.12.2026. Fragen und Texte wie im Entscheidungsbaum (Dezember 2026). Gestaltung angelehnt an das Designsystem des Kantons Zürich.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   SO BEARBEITEST DU DEN ASSISTENTEN
+   - Texte der Fragen und Antworten:      Abschnitt "Schritte und Regeln" (STEPS)
+   - Bereiche mit Problem und Anzeichen:  Abschnitt "Bereiche" (AREAS)
+   - Namen der Massnahmen und Strategie:  Abschnitt "Massnahmen" (M)
+     s: 'S' = Schützen, 'L' = Lenken, 'B' = Begrenzen, 'A' = Ausgleichen
+     col: Spalte in der Beurteilungsmatrix
+   - Farben der Strategien:               oben im CSS (--s-schuetzen, --s-lenken, --s-begrenzen, --s-ausgleichen)
+   - Welche Frage wann kommt:             Funktion enabled()
+   - Welche Massnahme wann dazukommt:     Funktion evaluate()
+   - Titel, Einleitung, Fussnote:         oben im HTML-Teil
+   Nach dem Speichern die Datei im Browser neu laden.
+   ===================================================================== */
+(() => {
+  /* ======================= Icons ======================= */
+  const ICON = {
+    down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
+    exit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
+    restart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM4 16V4h12" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  };
+
+  /* ======================= Massnahmen (Beurteilungsmatrix 10.12.2026, Zeilen 4 und 5) ======================= */
+  const M = {
+    pendel:     { name: 'Pendelklappe am Auslauf', s: 'S', col: 'F' },
+    schraeg:    { name: 'Schrägstabrechen', s: 'S', col: 'G' },
+    ezaun:      { name: 'Elektrozaun', s: 'S', col: 'H' },
+    flow:       { name: 'Flow devices (Beaver Deceiver)', s: 'S', col: 'I' },
+    trohr:      { name: 'T-Rohrstück (Beaver-proof Add-on)', s: 'S', col: 'J' },
+    korb:       { name: 'Korbrechen', s: 'S', col: 'K' },
+    nage:       { name: 'Nagetierschutz-System', s: 'S', col: 'L' },
+    boesch:     { name: 'Böschung abflachen (≤ 1:3)', s: 'L', col: 'M' },
+    bau:        { name: 'Künstlicher Biberbau', s: 'L', col: 'N' },
+    baum:       { name: 'Baumschutz', s: 'S', col: 'O' },
+    zaunwald:   { name: 'Zaun um Waldstück / Felder', s: 'S', col: 'P' },
+    rohr:       { name: 'Biberschutzrohr', s: 'S', col: 'Q' },
+    drain:      { name: 'Dammdrainage (Pond Leveler)', s: 'B', col: 'R' },
+    rutsche:    { name: 'Biberrutsche', s: 'B', col: 'S' },
+    ezaunkrone: { name: 'Elektrozaun auf Dammkrone', s: 'B', col: 'T' },
+    stau:       { name: 'Stauvolumen vergrössern', s: 'A', col: 'U' },
+    nahrung:    { name: 'Nahrungsfreie Zone', s: 'L', col: 'V' },
+    anchor:     { name: 'Künstlicher Biberdamm (Anchor Dam)', s: 'L', col: 'W' },
+    weiher:     { name: 'Künstlicher Weiher', s: 'L', col: 'X' },
+    ultra:      { name: 'Ultraschall', s: 'S', col: 'Y' },
+  };
+  const STRAT = { S: 'Schützen', L: 'Lenken', B: 'Begrenzen', A: 'Ausgleichen' };
+
+  /* ======================= Bereiche (Spaltengruppen der Matrix, Zeile 3) ======================= */
+  const AREAS = [
+    { id: 'auslauf', name: 'Zugang vom Auslauf her', mx: 'F–H',
+      problem: 'Der Biber verbaut die Drossel vom Auslauf her.',
+      sign: 'Äste, Schlamm oder ein Damm im Auslauf oder Durchlass.' },
+    { id: 'becken', name: 'Zugang vom Becken her', mx: 'I–K',
+      problem: 'Der Biber verbaut Drossel oder Grundablass, das Becken bleibt eingestaut.',
+      sign: 'Äste vor der Drossel, Wasser im Becken bei Trockenwetter.' },
+    { id: 'damm', name: 'Erddamm / Bachböschung', mx: 'L–N',
+      problem: 'Der Biber gräbt in Böschung oder Damm.',
+      sign: 'Löcher an Damm oder Böschung, Einbrüche auf der Krone, nasse Stellen luftseitig.' },
+    { id: 'gehoelze', name: 'Gehölze', mx: 'O–P',
+      problem: 'Gefällte Bäume erhöhen die Verklausungsgefahr.',
+      sign: 'Nagespuren, angenagte oder gefällte Bäume.' },
+    { id: 'entlastung', name: 'Entlastung / Rohrsysteme', mx: 'Q',
+      problem: 'Der Biber verstopft Rohre und Durchlässe.',
+      sign: 'Äste und Material in Rohren oder an der Entlastung.' },
+    { id: 'biberdamm', name: 'Biberdamm begrenzen', mx: 'R–T',
+      problem: 'Der Biber staut mit einem Damm. Dammmaterial erhöht die Verklausungsgefahr.',
+      sign: 'Biberdamm im Gerinne oder im Becken, erhöhter Wasserstand.' },
+    { id: 'standort', name: 'Standortunabhängig', mx: 'U–Y',
+      problem: 'Massnahmen, die auf das ganze HRB wirken, unabhängig vom Ort.',
+      sign: 'Biber im ganzen HRB aktiv oder mehrere Bereiche betroffen.' },
+  ];
+  const AREA = Object.fromEntries(AREAS.map(a => [a.id, a]));
+
+  /* ======================= Schritte und Regeln (wie Entscheidungsbaum) ======================= */
+  const YN = [{ v: 'ja', l: 'Ja' }, { v: 'nein', l: 'Nein' }];
+  const STEPS = {
+    s1: { nr: 1, type: 'radio', q: 'Gibt es Biber im HRB?',
+          help: 'Achten Sie auf Nagespuren, Dämme und Baue. Die Biberkarte von info fauna und die kantonale Fachstelle geben Auskunft.',
+          opts: YN },
+    s2: { nr: 2, type: 'radio', q: 'Ist ein Biber zu erwarten?',
+          help: 'Hilfestellung: nationale und kantonale Biberfachstellen, sowie «Biber-Auenmodell».',
+          opts: YN },
+    s3: { nr: 3, type: 'check', q: 'Welche Bereiche oder Probleme betreffen das HRB?',
+          help: 'Bereiche, welche möglicherweise geschützt werden müssen. Mehrere Antworten möglich.',
+          opts: AREAS.map(a => ({ v: a.id, l: a.name, d: `<b>Problem:</b> ${a.problem} <b>Anzeichen:</b> ${a.sign}` })) },
+    s4: { nr: 4, type: 'radio', area: 'damm', q: 'Böschung flacher als 1:3 möglich?',
+          help: 'Eine flachere Böschung braucht mehr Platz am Dammfuss.', opts: YN },
+    s5: { nr: '5a', type: 'radio', area: 'biberdamm', q: 'Dauerstau zulässig?',
+          help: 'Beim Begrenzen darf der Biber seinen Damm behalten, der Wasserspiegel wird aber tief gehalten. Ein Dauerstau kostet Retentionsvolumen. Prüfen Sie das im Hochwassernachweis.',
+          opts: YN },
+    s5b: { nr: '5b', type: 'radio', area: 'biberdamm', q: 'Dammmaterial tolerierbar?',
+          help: 'Material aus dem Biberdamm erhöht die Verklausungsgefahr. Ist das im HRB tolerierbar?', opts: YN },
+    s6: { nr: 6, type: 'radio', area: 'standort', q: 'Platz für Ausweichort?',
+          help: 'Zum Beispiel oberhalb des HRB für einen künstlichen Biberdamm (Anchor Dam) oder einen künstlichen Weiher. Dorthin lenkt man den Biber.',
+          opts: YN },
+  };
+  const ORDER = ['s1', 's2', 's3', 's4', 's5', 's5b', 's6'];
+
+  const A = {};          // Antworten
+  let path = ['s1'];      // Weg durch die Schritte (letzter = aktueller)
+  let finished = false;
+
+  const has = id => (A.s3 || []).includes(id);
+  function enabled(id) {   // entspricht den "rules" (action: enable) im Modul
+    switch (id) {
+      case 's1': return true;
+      case 's2': return A.s1 === 'nein';
+      case 's3': return A.s1 === 'ja' || A.s2 === 'ja';
+      case 's4': return has('damm');
+      case 's5': return has('biberdamm');
+      case 's5b': return has('biberdamm') && A.s5 === 'ja';
+      case 's6': return has('standort');
+    }
+  }
+  function nextAfter(id) {
+    if (id === 's2' && A.s2 === 'nein') return 'endNone';
+    for (let i = ORDER.indexOf(id) + 1; i < ORDER.length; i++) if (enabled(ORDER[i])) return ORDER[i];
+    return 'endResult';
+  }
+
+  /* ======================= Kandidaten berechnen (wie Entscheidungsbaum) ======================= */
+  function evaluate() {
+    const out = [];
+    const add = (area, always, branches = [], notes = []) => {
+      const keep = [...always], drop = [];
+      branches.forEach(([ok, ks, why]) => ks.forEach(k => ok ? keep.push(k) : drop.push([k, why])));
+      out.push({ area, keep, drop, notes });
+    };
+    if (has('auslauf')) add(AREA.auslauf, ['pendel', 'schraeg', 'ezaun']);
+    if (has('becken')) add(AREA.becken, ['flow', 'trohr', 'korb']);
+    if (has('damm')) add(AREA.damm, ['nage', 'bau'],
+      [[A.s4 === 'ja', ['boesch'], 'Böschung flacher als 1:3 nicht möglich']]);
+    if (has('gehoelze')) add(AREA.gehoelze, ['baum', 'zaunwald']);
+    if (has('entlastung')) add(AREA.entlastung, ['rohr']);
+    if (has('biberdamm')) {
+      const begrenzen = A.s5 === 'ja' && A.s5b === 'ja';
+      const why = A.s5 !== 'ja' ? 'kein Dauerstau zulässig' : 'Dammmaterial nicht tolerierbar';
+      add(AREA.biberdamm, [], [[begrenzen, ['drain', 'rutsche', 'ezaunkrone'], why]]);
+      if (!begrenzen) out[out.length - 1].outcome = ['Biberdamm entfernen', 'mit Bewilligung der kantonalen Fachstelle'];
+    }
+    if (has('standort')) add(AREA.standort, ['stau', 'nahrung', 'ultra'],
+      [[A.s6 === 'ja', ['anchor', 'weiher'], 'kein Platz für einen Ausweichort']]);
+    return out;
+  }
+
+  /* ======================= Darstellung ======================= */
+  const $ = s => document.querySelector(s);
+  const stage = $('#stage'), nav = $('#nav'), notch = $('#notch'), notchBtn = $('#notchBtn'), notchText = $('#notchText');
+  let navOpen = false;
+
+  function answerText(id) {
+    const st = STEPS[id], a = A[id];
+    if (st.type === 'check') return a.map(v => AREA[v].name).join(', ');
+    return st.opts.find(o => o.v === a).l;
+  }
+
+  function renderNav() {
+    const done = path.slice(0, finished ? path.length : -1);
+    nav.innerHTML = done.map(id => `
+      <div class="nav-step">
+        <dl><dt><span class="num">${STEPS[id].nr}</span>${STEPS[id].q}</dt><dd>${answerText(id)}</dd></dl>
+        <button type="button" class="tag-button" data-edit="${id}">${ICON.edit}<span>Anpassen</span><span class="visuallyhidden">: ${STEPS[id].q}</span></button>
+      </div>`).join('');
+    notch.hidden = done.length === 0;
+    nav.hidden = done.length === 0 || !navOpen;
+    notchBtn.innerHTML = navOpen ? ICON.exit : ICON.up;
+    notchBtn.setAttribute('aria-expanded', String(navOpen));
+    notchBtn.setAttribute('aria-label', navOpen ? 'Bisherige Antworten ausblenden' : 'Bisherige Antworten anzeigen');
+    notchText.textContent = navOpen ? 'Bisherige Antworten ausblenden' : 'Bisherige Antworten anzeigen';
+  }
+
+  function renderStep(id) {
+    const st = STEPS[id];
+    const name = 'f_' + id;
+    const opts = st.opts.map((o, i) => {
+      const checked = st.type === 'check' ? (A[id] || []).includes(o.v) : A[id] === o.v;
+      return `<div class="opt ${st.type === 'check' ? 'check' : 'radio'}">
+        <input type="${st.type === 'check' ? 'checkbox' : 'radio'}" id="${name}_${i}" name="${name}" value="${o.v}" ${checked ? 'checked' : ''}>
+        <label for="${name}_${i}">${o.l}${o.d ? `<span class="descr">${o.d}</span>` : ''}</label>
+      </div>`;
+    }).join('');
+    const areaHint = st.area ? `<p class="eyebrow" style="margin:0 0 6px">${AREA[st.area].name}</p>` : '';
+    stage.innerHTML = `
+      <form class="step anim-in" id="stepForm" tabindex="-1" novalidate>
+        <fieldset>
+          <legend>${areaHint}<h3 class="atm-heading">${st.q}</h3></legend>
+          ${st.help ? `<p class="help">${st.help}</p>` : ''}
+          <div class="options">${opts}</div>
+        </fieldset>
+        <p class="error" id="err" role="alert">${st.type === 'check' ? 'Bitte wählen Sie mindestens einen Bereich.' : 'Bitte wählen Sie eine Option.'}</p>
+        <div class="step-footer">
+          <button type="submit" class="atm-button">Weiter ${ICON.down}</button>
+        </div>
+      </form>`;
+    const form = $('#stepForm');
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const vals = [...form.querySelectorAll('input:checked')].map(i => i.value);
+      if (!vals.length) { $('#err').classList.add('show'); return; }
+      A[id] = st.type === 'check' ? vals : vals[0];
+      const nxt = nextAfter(id);
+      if (nxt.startsWith('end')) { finished = true; render(nxt); }
+      else { path.push(nxt); render(nxt); }
+    });
+    form.addEventListener('change', () => $('#err').classList.remove('show'));
+  }
+
+  const byStrategy = (a, b) => M[a].col.localeCompare(M[b].col);   // Reihenfolge wie die Spalten der Matrix
+  function candRow(k) {
+    const m = M[k];
+    return `<li><span class="chip ${m.s}">${STRAT[m.s]}</span><span class="name">${m.name}</span></li>`;
+  }
+
+  function renderResult() {
+    const res = evaluate();
+    const areas = res.map(r => {
+      const keep = [...r.keep].sort(byStrategy);
+      return `<section class="area">
+        <div class="area-head"><h4>${r.area.name}</h4></div>
+        <p class="problem">${r.area.problem}</p>
+        ${keep.length ? `<ul class="cand">${keep.map(k => candRow(k)).join('')}</ul>`
+          : r.outcome ? `<div class="outcome"><b>${r.outcome[0]}</b><span>${r.outcome[1]}</span></div>`
+          : '<p class="problem" style="margin:0">Keine Kandidaten in diesem Bereich.</p>'}
+        ${r.notes.map(n => `<p class="note">${n}</p>`).join('')}
+        ${r.drop.length ? `<details class="excl"><summary>Entfällt (${r.drop.length})</summary><ul>${r.drop.map(([k, why]) => `<li>${M[k].name}: ${why}</li>`).join('')}</ul></details>` : ''}
+      </section>`;
+    }).join('');
+    const legend = Object.entries(STRAT).map(([k, n]) => `<span><i class="chip ${k}" style="padding:0"></i>${n}</span>`).join('');
+    stage.innerHTML = `
+      <div class="step anim-in" style="padding:0;background:none" tabindex="-1" id="resultBox">
+        <div class="result-head">
+          <h3 class="atm-heading">Diese Massnahmen kommen in Frage</h3>
+          <p class="lead">Pro Bereich sehen Sie die Massnahmen, die zu Ihrem HRB passen. Welche davon am besten ist, entscheiden Sie danach in der Beurteilungsmatrix.</p>
+          <div class="legend-row" aria-label="Strategien">${legend}</div>
+        </div>
+        ${areas}
+        <section class="next">
+          <h4>Nächste Schritte in der Beurteilungsmatrix</h4>
+          <ol>
+            <li><b>Die möglichen Massnahmen vergleichen:</b> entfallene Massnahmen nicht berücksichtigen.</li>
+            <li><b>Höchste Punktzahl wählen:</b> «nicht geeignet» und «K.O.» scheiden aus.</li>
+            <li><b>Als Paket umsetzen:</b> Standortunabhängige Massnahmen mit Einzelmassnahmen kombinieren.</li>
+          </ol>
+        </section>
+        <div class="result-actions">
+          <button type="button" class="atm-button" id="copyBtn">${ICON.copy} Zusammenfassung kopieren</button>
+          <button type="button" class="atm-button atm-button--secondary" id="restartBtn">${ICON.restart} Neu starten</button>
+          <span class="copied" id="copied" role="status"></span>
+        </div>
+      </div>`;
+    $('#copyBtn').addEventListener('click', () => copySummary(res));
+    $('#restartBtn').addEventListener('click', restart);
+  }
+
+  function renderNone() {
+    stage.innerHTML = `
+      <div class="step anim-in" tabindex="-1">
+        <h3 class="atm-heading">Keine Massnahme, periodisch kontrollieren</h3>
+        <p class="lead">Es gibt keine Biber und es ist auch keiner zu erwarten. Kontrollieren Sie das HRB periodisch auf Biberspuren und beobachten Sie die Ausbreitung im Gewässersystem.</p>
+        <div class="result-actions">
+          <button type="button" class="atm-button atm-button--secondary" id="restartBtn">${ICON.restart} Neu starten</button>
+        </div>
+      </div>`;
+    $('#restartBtn').addEventListener('click', restart);
+  }
+
+  function copySummary(res) {
+    const lines = ['Biberschutz-Assistent: Massnahmen, die in Frage kommen', ''];
+    path.forEach(id => lines.push(`${STEPS[id].nr}. ${STEPS[id].q} ${answerText(id)}`));
+    lines.push('');
+    res.forEach(r => {
+      lines.push(r.area.name);
+      [...r.keep].sort(byStrategy)
+        .forEach(k => lines.push(`  - ${M[k].name} [${STRAT[M[k].s]}]`));
+      r.drop.forEach(([k, why]) => lines.push(`  (entfällt: ${M[k].name}, ${why})`));
+      if (r.outcome) lines.push(`  -> ${r.outcome[0]} (${r.outcome[1]})`);
+      r.notes.forEach(n => lines.push(`  Hinweis: ${n}`));
+    });
+    const txt = lines.join('\n');
+    const msg = $('#copied');
+    Promise.resolve().then(() => navigator.clipboard.writeText(txt))
+      .then(() => { msg.textContent = 'Kopiert.'; })
+      .catch(() => { msg.textContent = 'Kopieren ist hier nicht möglich.'; });
+  }
+
+  function restart() {
+    Object.keys(A).forEach(k => delete A[k]);
+    path = ['s1']; finished = false; navOpen = false;
+    render('s1');
+  }
+
+  function render(what) {
+    renderNav();
+    if (what === 'endResult') renderResult();
+    else if (what === 'endNone') renderNone();
+    else renderStep(what);
+    const focusEl = stage.querySelector('[tabindex="-1"]');
+    if (focusEl) {
+      focusEl.focus({ preventScroll: true });
+      const top = stage.getBoundingClientRect().top;
+      if (top < 0 || top > window.innerHeight * 0.8) stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  /* Anpassen: zurück zu einem Schritt, Antworten bleiben vorausgewählt */
+  nav.addEventListener('click', e => {
+    const b = e.target.closest('[data-edit]');
+    if (!b) return;
+    const id = b.dataset.edit;
+    path = path.slice(0, path.indexOf(id) + 1);
+    finished = false; navOpen = false;
+    render(id);
+  });
+  notchBtn.addEventListener('click', () => { navOpen = !navOpen; renderNav(); });
+
+  render('s1');
+})();
+</script>
+</body>
+</html>
